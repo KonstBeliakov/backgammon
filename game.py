@@ -1,9 +1,44 @@
 import pygame
 from random import randint
+import math
 
 
 BLACK = 'black'
 WHITE = 'white'
+
+class Slot:
+    def __init__(self, game, idx):
+        self.game = game
+        self.idx = idx
+        self.x = 100 + idx * 50 if (idx < 12) else 100 + (23 - idx) * 50
+        self.y = 550 if idx < 12 else 50
+
+    def draw(self):
+        game = self.game
+        selected = game.selected == self.idx
+        match game.board[self.idx][0]:
+            case None:
+                color = game.empty_slot_color
+                count = 1
+            case 'black':
+                color = game.black_piece_color_selected if selected else game.black_piece_color
+                count = game.board[self.idx][1]
+            case 'white':
+                color = game.white_piece_color_selected if selected else game.white_piece_color
+                count = game.board[self.idx][1]
+
+        for i in range(count):
+            pygame.draw.circle(game.screen, color,
+                                (self.x, self.y - i * 42 if self.idx < 12 else self.y + i * 42),
+                                  game.CHIP_RADIUS, 0)
+
+    def update(self, event):
+        mouse_pos = event.pos
+                    
+        distance = math.hypot(mouse_pos[0] - self.x, mouse_pos[1] - self.y)
+
+        if distance <= self.game.CHIP_RADIUS:
+            self.game.selected = self.idx
 
 
 class Game:
@@ -12,9 +47,13 @@ class Game:
 
         self.BG_COLOR = (125, 125, 125)
         self.empty_slot_color = (75, 75, 75)
-        self.white_piece_color = (255, 255, 255)
+        self.white_piece_color = (220, 220, 220)
+        self.white_piece_color_selected = (255, 255, 220)
         self.black_piece_color = (0, 0, 0)
+        self.black_piece_color_selected = (35, 35, 0)
         self.dice_color = (200, 200, 200)
+
+        self.CHIP_RADIUS = 20
 
         self.screen = pygame.display.set_mode((self.WIDTH, self.HEIGHT))
         pygame.display.set_caption("Backgamon")
@@ -30,6 +69,10 @@ class Game:
 
         self.die1 = randint(1, 6)
         self.die2 = randint(1, 6)
+
+        self.selected = None
+
+        self.slots = [Slot(self, i) for i in range(24)]
         
     
     def update(self):
@@ -37,44 +80,23 @@ class Game:
             if event.type == pygame.QUIT:
                 self.running = False
 
+            if event.type == pygame.MOUSEBUTTONDOWN:
+                if event.button == 1:
+                    for slot in self.slots:
+                        slot.update(event)
+                    
+
     def draw(self):
         self.screen.fill(self.BG_COLOR)
 
         for i in range(self.free_white):
-            pygame.draw.circle(self.screen, self.black_piece_color, (100 + (i // 8) * 42, 150 + (i % 8) * 42), 20, 0)
+            pygame.draw.circle(self.screen, self.black_piece_color, (100 + (i // 8) * 42, 150 + (i % 8) * 42), self.CHIP_RADIUS, 0)
 
         for i in range(self.free_black):
-            pygame.draw.circle(self.screen, self.white_piece_color, (100 + 11 * 50 - (i // 8) * 42, 150 + (i % 8) * 42), 20, 0)
+            pygame.draw.circle(self.screen, self.white_piece_color, (100 + 11 * 50 - (i // 8) * 42, 150 + (i % 8) * 42), self.CHIP_RADIUS, 0)
 
-        for i in range(12):
-            match self.board[i][0]:
-                case None:
-                    color = self.empty_slot_color
-                    count = 1
-                case 'black':
-                    color = self.black_piece_color
-                    count = self.board[i][1]
-                case 'white':
-                    color = self.white_piece_color
-                    count = self.board[i][1]
-
-            for j in range(count):
-                pygame.draw.circle(self.screen, color, (100 + i * 50, 550 - j * 42), 20, 0)
-        
-        for i in range(12):
-            match self.board[12 + i][0]:
-                case None:
-                    color = self.empty_slot_color
-                    count = 1
-                case 'black':
-                    color = self.black_piece_color
-                    count = self.board[12 + i][1]
-                case 'white':
-                    color = self.white_piece_color
-                    count = self.board[12 + i][1]
-
-            for j in range(count):
-                pygame.draw.circle(self.screen, color, (100 + (11 - i) * 50, 50 + j * 42), 20, 0)
+        for slot in self.slots:
+            slot.draw()
 
         self.draw_dice()
 
@@ -97,13 +119,6 @@ class Game:
     def draw_dice(self):
         DICE_SIZE = 50
 
-        x1, y1 = 240, 300
-        pygame.draw.rect(self.screen, self.dice_color, (x1, y1, DICE_SIZE, DICE_SIZE), 0)
-        pygame.draw.rect(self.screen, (10, 10, 10), (x1, y1, DICE_SIZE, DICE_SIZE), 3)
-        x2, y2 = 310, 300
-        pygame.draw.rect(self.screen, self.dice_color, (x2, y2, DICE_SIZE, DICE_SIZE), 0)
-        pygame.draw.rect(self.screen, (10, 10, 10), (x2, y2, DICE_SIZE, DICE_SIZE), 3)
-
         DOT_POSITIONS = {
             1: [(50, 50)],
             2: [(30, 30), (70, 70)],
@@ -113,12 +128,11 @@ class Game:
             6: [(30, 30), (30, 50), (30, 70), (70, 30), (70, 50), (70, 70)]
         }
 
-        for pos in DOT_POSITIONS[self.die1]:
-            dot_x1 = x1 + (pos[0] * DICE_SIZE // 100)
-            dot_y1 = y1 + (pos[1] * DICE_SIZE // 100)
-            pygame.draw.circle(self.screen, (10, 10, 10), (dot_x1, dot_y1), 4)
-        
-        for pos in DOT_POSITIONS[self.die2]:
-            dot_x2 = x2 + (pos[0] * DICE_SIZE // 100)
-            dot_y2 = y2 + (pos[1] * DICE_SIZE // 100)
-            pygame.draw.circle(self.screen, (10, 10, 10), (dot_x2, dot_y2), 4)
+        for x, y, dots in [(240, 300, self.die1), (310, 300, self.die2)]:
+            pygame.draw.rect(self.screen, self.dice_color, (x, y, DICE_SIZE, DICE_SIZE), 0)
+            pygame.draw.rect(self.screen, (10, 10, 10), (x, y, DICE_SIZE, DICE_SIZE), 3)
+
+            for pos in DOT_POSITIONS[dots]:
+                dot_x = x + (pos[0] * DICE_SIZE // 100)
+                dot_y = y + (pos[1] * DICE_SIZE // 100)
+                pygame.draw.circle(self.screen, (10, 10, 10), (dot_x, dot_y), 4)
