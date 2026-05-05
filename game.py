@@ -16,6 +16,9 @@ class Slot:
     def draw(self):
         game = self.game
         selected = game.selected == self.idx
+        possible_move = (game.selected is not None and (game.board[self.idx][0] is None or game.board[game.selected][0] == game.board[self.idx] or game.board[self.idx][1] < 2) and
+            (game.selected + game.die1 == self.idx or game.selected + game.die2 == self.idx))
+
         match game.board[self.idx][0]:
             case None:
                 color = game.empty_slot_color
@@ -31,6 +34,11 @@ class Slot:
             pygame.draw.circle(game.screen, color,
                                 (self.x, self.y - i * 42 if self.idx < 12 else self.y + i * 42),
                                   game.CHIP_RADIUS, 0)
+        if possible_move:
+            shift = count - 1 if game.board[self.idx][0] is None or game.board[self.idx][0] != game.board[game.selected][0] else count
+            pygame.draw.circle(game.screen, game.possible_move_color,
+                                (self.x, self.y - shift * 42 if self.idx < 12 else self.y + shift * 42),
+                                  game.CHIP_RADIUS // 2, 0)
 
     def update(self, event):
         mouse_pos = event.pos
@@ -52,6 +60,7 @@ class Game:
         self.black_piece_color = (0, 0, 0)
         self.black_piece_color_selected = (35, 35, 0)
         self.dice_color = (200, 200, 200)
+        self.possible_move_color = (75, 150, 75)
 
         self.CHIP_RADIUS = 20
 
