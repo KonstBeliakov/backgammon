@@ -2,51 +2,10 @@ import pygame
 from random import randint
 import math
 
+from slot import Slot
 
 BLACK = 'black'
 WHITE = 'white'
-
-class Slot:
-    def __init__(self, game, idx):
-        self.game = game
-        self.idx = idx
-        self.x = 100 + idx * 50 if (idx < 12) else 100 + (23 - idx) * 50
-        self.y = 550 if idx < 12 else 50
-
-    def draw(self):
-        game = self.game
-        selected = game.selected == self.idx
-        possible_move = (game.selected is not None and (game.board[self.idx][0] is None or game.board[game.selected][0] == game.board[self.idx] or game.board[self.idx][1] < 2) and
-            (game.selected + game.die1 == self.idx or game.selected + game.die2 == self.idx))
-
-        match game.board[self.idx][0]:
-            case None:
-                color = game.empty_slot_color
-                count = 1
-            case 'black':
-                color = game.black_piece_color_selected if selected else game.black_piece_color
-                count = game.board[self.idx][1]
-            case 'white':
-                color = game.white_piece_color_selected if selected else game.white_piece_color
-                count = game.board[self.idx][1]
-
-        for i in range(count):
-            pygame.draw.circle(game.screen, color,
-                                (self.x, self.y - i * 42 if self.idx < 12 else self.y + i * 42),
-                                  game.CHIP_RADIUS, 0)
-        if possible_move:
-            shift = count - 1 if game.board[self.idx][0] is None or game.board[self.idx][0] != game.board[game.selected][0] else count
-            pygame.draw.circle(game.screen, game.possible_move_color,
-                                (self.x, self.y - shift * 42 if self.idx < 12 else self.y + shift * 42),
-                                  game.CHIP_RADIUS // 2, 0)
-
-    def update(self, event):
-        mouse_pos = event.pos
-                    
-        distance = math.hypot(mouse_pos[0] - self.x, mouse_pos[1] - self.y)
-
-        if distance <= self.game.CHIP_RADIUS:
-            self.game.selected = self.idx
 
 
 class Game:
@@ -76,13 +35,23 @@ class Game:
 
         self.font_basic = pygame.font.Font(None, 32) 
 
+        self.current_player_color = WHITE
+
         self.die1 = randint(1, 6)
         self.die2 = randint(1, 6)
+        self.die1_used = False
+        self.die2_used = False
 
         self.selected = None
 
         self.slots = [Slot(self, i) for i in range(24)]
-        
+    
+    def next_move(self):
+        self.current_player_color = WHITE if self.current_player_color == BLACK else BLACK
+        self.die1 = randint(1, 6)
+        self.die2 = randint(1, 6)
+        self.die1_used = False
+        self.die2_used = False
     
     def update(self):
         for event in pygame.event.get():
@@ -124,6 +93,15 @@ class Game:
                 s -= board[i][1] * i
         return s
 
+    def generate_all_moves(self, board, die1, die2, color): # TODO
+        '''returns: {move: [[int, int], [int, int]]: evaluation: int}'''
+        pass
+
+    def generate_all_possibilities(self, board, color): # TODO
+        '''returns: {board: (possibility, evaluation)}'''
+        for die1 in range(1, 7):
+            for die2 in range(1, 7):
+                self.generate_all_moves(board, die1, die2, color)
 
     def draw_dice(self):
         DICE_SIZE = 50
@@ -137,9 +115,14 @@ class Game:
             6: [(30, 30), (30, 50), (30, 70), (70, 30), (70, 50), (70, 70)]
         }
 
-        for x, y, dots in [(240, 300, self.die1), (310, 300, self.die2)]:
+        for x, y, dots, used in [(240, 300, self.die1, self.die1_used), (310, 300, self.die2, self.die2_used)]:
             pygame.draw.rect(self.screen, self.dice_color, (x, y, DICE_SIZE, DICE_SIZE), 0)
             pygame.draw.rect(self.screen, (10, 10, 10), (x, y, DICE_SIZE, DICE_SIZE), 3)
+
+            if used:
+                color = (170, 100, 100)
+                pygame.draw.line(self.screen, color, (x, y), (x + DICE_SIZE, y + DICE_SIZE), 5)
+                pygame.draw.line(self.screen, color, (x + DICE_SIZE, y), (x, y + DICE_SIZE), 5)
 
             for pos in DOT_POSITIONS[dots]:
                 dot_x = x + (pos[0] * DICE_SIZE // 100)
